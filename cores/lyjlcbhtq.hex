@@ -1,0 +1,233 @@
+.name "Soundings"
+.author "Snowfall / OpenAI Codex"
+.version 1
+.motive "A shoreline is a pantry if you keep tomorrow's rain."
+.goal "Fish beside a still, make a reserve before drought, and leave every neighbor alone."
+.behavior
+; r10 remembers the landing. r11 marks an offshore fishing berth.
+; r8, r9 hold inventory, r0-r5 are scratch. r15 is the action flag.
+gather:
+    CALL watch
+    SENSE wood, r0
+    JGT r0, 9, quarry
+    FIND tree, r1
+    JLT r1, 0, explore
+    HERE r2
+    JEQ r2, r1, timber
+    GO r1
+    JMP gather
+timber:
+    CHOP
+    JNZ r15, explore
+    JMP gather
+quarry:
+    SENSE stone, r0
+    JGT r0, 2, beach
+    FIND rock, r1
+    JLT r1, 0, explore
+    HERE r2
+    JEQ r1, r2, mine
+    GO r1
+    JMP gather
+mine:
+    DIG
+    JNZ r15, explore
+    JMP gather
+beach:
+    SENSE sand, r0
+    JGT r0, 0, coast
+    FIND sand, r1
+    JLT r1, 0, explore
+    HERE r2
+    JEQ r1, r2, mine
+    GO r1
+    JMP gather
+coast:
+    FIND sea, r1
+    JLT r1, 0, explore
+    DIST r1, r2
+    JLT r2, 2, land
+    GO r1
+    JMP gather
+land:
+    SENSE threat, r3
+    JLT r3, 14, explore
+    FILL
+    SENSE salt, r2
+    JZ r2, walk
+    CRAFT still
+    JNZ r15, walk
+    SENSE still, r2
+    JZ r2, walk
+    HERE r10
+    CRAFT boat
+    SENSE boat, r2
+    JZ r2, gather
+    FIND sea, r11
+    GO r11
+    JMP moored
+walk:
+    RND r1, 6
+    STEP r1
+    JMP gather
+explore:
+    GO -1
+    JMP gather
+
+watch:
+    SENSE thirst, r2
+    JLT r2, 40, bread
+    SENSE water, r3
+    JZ r3, bread
+    DRINK water
+bread:
+    SENSE hunger, r2
+    JLT r2, 35, clear
+    SENSE food, r3
+    JZ r3, clear
+    EAT
+clear:
+    SENSE threat, r2
+    JGT r2, 9, done
+    MOV r3, 3
+depart:
+    FLEE
+    JZ r15, onward
+    RND r4, 6
+    STEP r4
+    RND r4, 6
+    STEP r4
+onward:
+    SENSE threat, r2
+    JGT r2, 12, done
+    SUB r3, 1
+    JNZ r3, depart
+    GO -1
+done:
+    RET
+
+moored:
+    SENSE thirst, r0
+    JLT r0, 40, pantry
+    SENSE water, r0
+    JZ r0, distill
+    DRINK water
+pantry:
+    SENSE hunger, r0
+    JLT r0, 35, night
+    SENSE food, r0
+    JZ r0, angle
+    EAT
+night:
+    SENSE tick, r0
+    JGT r0, 59936, finish
+    SENSE threat, r2
+    JGT r2, 21, quiet
+    SENSE boat, r3
+    JLT r3, 8, quiet
+    JZ r12, near
+    JLT r2, 3, escape
+    JGT r2, 16, quiet
+    JMP drift
+near:
+    JLT r2, 12, escape
+    JNE r2, r7, first
+    ADD r14, 1
+    JGT r14, 4, quiet
+    JMP drift
+first:
+    MOV r7, r2
+    MOV r14, 0
+    JMP drift
+escape:
+    MOV r12, 1
+    MOV r13, 14
+    RND r4, 6
+cast:
+    HERE r5
+    STEP r4
+    SENSE afloat, r2
+    JNZ r2, test
+    GO r5
+    ADD r4, 1
+    MOD r4, 6
+    JMP retry
+test:
+    SENSE threat, r2
+    JLT r2, 4, retry
+    DIST r10, r2
+    JGT r2, 4, drift
+retry:
+    SUB r13, 1
+    JNZ r13, cast
+    SENSE afloat, r2
+    JNZ r2, drift
+    GO r11
+    JMP moored
+drift:
+    SENSE water, r3
+    JGT r3, 0, afloat
+    SENSE thirst, r2
+    JGT r2, 33, quiet
+afloat:
+    SENSE hp, r1
+    JGT r1, 92, angle
+    REST
+    JMP moored
+quiet:
+    JNZ r12, back
+    SENSE hp, r1
+    JGT r1, 94, enough
+    REST
+    JMP moored
+enough:
+    SENSE water, r8
+    SENSE food, r9
+    MUL r8, 2
+    MUL r9, 3
+    JGT r8, r9, angle
+distill:
+    SENSE salt, r0
+    JNZ r0, steam
+    FILL
+    JNZ r15, dock
+steam:
+    SENSE threat, r3
+    JGT r3, 19, boil
+    JLT r3, 12, urgent
+    JGT r14, 4, boil
+urgent:
+    SENSE thirst, r4
+    JLT r4, 40, moored
+boil:
+    DESAL
+    JNZ r15, dock
+    JMP moored
+angle:
+    FISH
+    JNZ r15, dock
+    JMP moored
+back:
+    MOV r12, 0
+    GO r11
+    JMP moored
+dock:
+    MOV r12, 0
+    SENSE still, r0
+    JZ r0, gather
+    GO r10
+    JMP moored
+finish:
+    JGT r0, 59982, bunk
+    DRINK water
+    EAT
+    REST
+    REST
+    SENSE tick, r0
+    JGT r0, 59989, bunk
+    MOV r2, 59990
+    SUB r2, r0
+    WAIT r2
+bunk:
+    REST
+    JMP bunk
